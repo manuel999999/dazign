@@ -77,23 +77,32 @@ Settle these first, then fill in the table below:
 - **Render pipeline and 2D sorting.** For a top-down or front-facing 2D field, set the 2D
   renderer's transparency sort mode to **CustomAxis (0, 1, 0)** so sprites sort by Y without
   per-object sorting orders.
+- **Doge, the in-house helper package: required in every project** (see **Doge** under
+  **Architecture**). Copy `Assets/Doge/` in, with its `.meta` files, before writing the first
+  script, and note its version in the table below.
 - **Input**: decide between polling `Pointer.current` and an action asset. Delete Unity's template
   `InputSystem_Actions.inputactions` if nothing uses it, so nobody wires into it by mistake.
 - **Assembly definitions** from the first script (see **Architecture**).
+- **UI system**: UI Toolkit by default. If the game needs something it can't do, discuss it with
+  the user first (see **UI**).
 - **UI scale**: one `PanelSettings` asset with `ScaleWithScreenSize`, a reference resolution in
   the game's aspect, and a screen match mode chosen on purpose (see **UI**).
 - **Texture compression**: an Android override (ASTC 6x6 is a good default) on sprites.
 - **Enter Play Mode options**: if domain reload is ever disabled, every static needs a
   `[RuntimeInitializeOnLoadMethod(SubsystemRegistration)]` reset. Write those resets anyway.
-- **Scenes in the build list**, in order. A scene reloaded by build index must stay in it.
+- **Scenes**: ask the user whether to use the standard layout before building the first one
+  (see **Scenes: ask before building one**). Then put the scenes in the build list, in order. A
+  scene reloaded by build index must stay in it.
 - **Version control**: `git init` with Unity's `.gitignore`. Commit every `.meta`.
 
 | Setting | Value | Why |
 |---|---|---|
 | Unity version | <6000.x.y> | |
+| Doge version | <e.g. 1.10.2, from `Assets/Doge/README.md`> | |
 | Render pipeline | <URP 2D> | |
 | Orientation | <portrait / landscape> | |
 | Game resolution (design) | <e.g. 1080x1920> | |
+| UI system | <UI Toolkit; note any agreed exception> | |
 | UI reference resolution / match | <e.g. 810x1440, Expand> | |
 | Camera | <orthographic, size N> | |
 | Minimum target device | <oldest phone to support> | |
@@ -114,6 +123,7 @@ Settle these first, then fill in the table below:
 │   ├── _projectAssets/        # Scenes/ Prefabs/ Sprites/ Audio/ Fonts/ Scriptables/ Shaders/ UI/
 │   ├── _projectDefaults/      # pipeline and renderer settings
 │   ├── _projectDebugging/     # assembly <Game>.Debugging: editor-only debug tools
+│   ├── Doge/                  # assembly Doge: in-house helpers, required, never edited here
 │   ├── Plugins/
 │   └── <third-party folders>  # don't edit
 ├── Tools/                     # Node tooling and run_script sources: never imported by Unity
@@ -310,14 +320,108 @@ Defaults that have worked well. Drop any that don't fit the game, and record why
 
 | Assembly | Path | Holds |
 |---|---|---|
-| `<Game>` | `Assets/_project/Scripts/` | All gameplay |
+| `<Game>` | `Assets/_project/Scripts/` | All gameplay. References Doge, Shared and Events |
 | `<Game>.Shared` | `Assets/_projectShared/` | Interfaces, enums, small shared data. **References nothing** |
-| `<Game>.Events` | `Assets/_projectEvents/` | Static events. References Shared |
+| `<Game>.Events` | `Assets/_projectEvents/` | Static events, built on Doge's event types. References Doge and Shared |
+| `Doge` | `Assets/Doge/` | In-house helpers (see **Doge** below). Its editor scripts are `Doge.EditorScripts` |
 | `<Game>.<X>.Editor` | beside the code it serves | Editor-only menus and loaders (`includePlatforms: ["Editor"]`) |
 | `<Game>.Debugging` | `Assets/_projectDebugging/` | Editor-only debug tools: can never reach a build |
 
 A type used in an interface or an event payload has to live where both sides can see it, which
 usually means Shared, however tidy another home would look.
+
+### Doge (required)
+
+**Every project uses Doge, the user's in-house helper package** (the user's rule). It lives at
+`Assets/Doge/` as one assembly, `Doge` (root namespace `Doge`), plus `Doge.EditorScripts`.
+
+- **Installing it**: copy the whole `Assets/Doge/` folder, `.meta` files included, from the Doge
+  project at `/Users/SpaceSheep/Documents/Unity/Personal/Doge`. The `.meta`s carry the GUIDs the
+  assembly references bind to, so never copy the scripts without them. It needs TextMeshPro
+  (the `com.unity.ugui` package). If the folder is missing from a project, stop and ask the user
+  before writing code that would need it.
+- **Never edit Doge inside a game project.** A fix or an addition is made in the Doge project and
+  the folder copied over again, so every game stays on one version. If a game needs something
+  Doge lacks, say so and ask.
+- **Reach for Doge before writing a helper of our own.** What it holds:
+
+  | Folder | What it gives |
+  |---|---|
+  | `Events/` | `GenericEvent<T>`, `ActionEvent`, `ParameterEvent`: the base of every project event |
+  | `UIToolkit/` | `BaseDocumentControl`, `BaseView`, and the `Views/` displays (`LabelDisplay`, `ButtonDisplay`, `ImageDisplay`, `ElementDisplay`), `MediaQuery` |
+  | `Common/` | `PersistenceMarker` (`DontDestroyOnLoad`), `CameraRescaler`, the `Helper.*` statics |
+  | `Scenes/` | `SceneController`, `AdditiveSceneManager`, scene events |
+  | `Pooling/` | `PoolAgent<T>`: **not used, see Pooling** |
+  | `Collections/`, `Probability/`, `Messaging/` | asset collections, weighted rolls, message boxes |
+
+- **Events are built on Doge's types**: see **Events** below.
+- **Every UI Toolkit control derives from `BaseDocumentControl`.** Several can sit on one
+  GameObject and resolve from the one `UIDocument`.
+- **Pooling is the one place we don't use Doge's**: pools are `UnityEngine.Pool.ObjectPool`,
+  not `PoolAgent` (decided with the user, who said to use whichever is better; see **Pooling**
+  for why).
+- <Record which Doge modules this project uses, and which it leaves untouched.>
+
+### Scenes: ask before building one
+
+**Before creating a scene, or restructuring one, ask the user whether they want it built in the
+standard layout below** (the user's rule). It is the layout Slimebane shipped with. Show the
+layout in the question, ask once per scene, and build nothing in the scene until they answer.
+If they want something different, build that and record it in **Scene and prefab map**.
+
+**The standard layout is two scenes and a scratch scene:**
+
+```
+LandingScene                  FIRST in the build list: the app opens on it
+├── Scripts                   services that only need starting at launch
+│   └── <e.g. Firebase>
+├── PersistentScripts         Doge's PersistenceMarker (DontDestroyOnLoad): once per app run
+│   └── <e.g. AdsInitializer, Banner, Review>
+└── Scene
+    ├── Main Camera           cleared to the landing screen's colour
+    ├── Initialize            LandingSceneInitializer: the landing scene's Initialize() chain
+    └── Landing               UIDocument + UISafeArea + LandingControl
+
+GameScene                     second in the build list
+├── Scripts                   everything with logic and nothing to draw
+│   ├── Initialize            GameSceneInitializer, with the status systems as its children
+│   ├── SaveManager
+│   ├── AudioSettings, SfxPlayer, MusicPlayer
+│   ├── Input
+│   ├── HUD                   one UIDocument + every UI control + UISafeArea
+│   └── <spawners and pools>
+└── Scene                     everything placed in the world
+    ├── Main Camera
+    ├── Background
+    ├── Bounds
+    └── <one parent per pool>
+
+Sandbox                       scratch scene: a camera and one prefab instance. Not in the build
+```
+
+What makes it work:
+
+- **`Scripts` and `Scene` are the two roots of every scene**: logic under one, world objects
+  under the other. The landing scene adds `PersistentScripts`.
+- **The landing scene owns what belongs to the app, not to a run**: SDK start-up (analytics,
+  crash reporting, ads, review) and the objects that must outlive a scene load. **Game systems
+  and game state never live there**: they are in the game scene, and progress is in the save.
+- **The landing control loads the game scene with `LoadSceneAsync` and holds activation** until
+  the load is done *and* a minimum time has passed, with a loading bar showing the smaller of
+  the two. A public `SetProgress(float)` lets anything else hold the screen (a sign-in, an SDK).
+- **The game scene's initializer raises a "game scene ready" event as its last line.** Persistent
+  objects listen from `Awake` and act on the **first** one only (a flag), because a reload of
+  the game scene raises it again and they are still alive.
+- **The game scene must work when played by itself in the Editor.** None of the persistent
+  objects exist then, so anything in the game that uses one has to cope with it missing.
+- **A restart of the game scene reloads it by its own build index** and does not pass through
+  the landing scene. A reload is also the cleanest reset of a run: it cannot leave a pooled
+  object, a coroutine or a tween behind. Anything static that must survive it is reset on
+  `SubsystemRegistration`.
+- **Both scenes use the same `PanelSettings` asset**, so the UI scale matches across the
+  hand-over.
+- Each scene has its own initializer and its own chain. A service that needs starting at launch
+  joins the landing chain; a system that belongs to a run joins the game chain.
 
 ### Core seams
 
@@ -343,9 +447,15 @@ usually means Shared, however tidy another home would look.
 
 ### Events (`<Game>.Events`)
 
-Static events, one class per area (`EventPlayer`, `EventSave`, ...). Coarse events, each carrying
+Static events, one class per area (`EventPlayer`, `EventSave`, ...), **each a Doge
+`GenericEvent<T>` (with a payload) or `ActionEvent` (without)**. Coarse events, each carrying
 one coherent snapshot (level *and* XP together, not two events for one change). A payload raised
 tens of times a second is a struct.
+
+- **Doge's events take `EventTypes.GenericEvents<T>`, not `Action<T>`**: an `Action` will not
+  bind. Its full name, for an `eval` with no `using`s, is
+  `Doge.Events.Types.EventTypes.GenericEvents<T>`.
+- **They have no replay**, which is why status systems announce once from `Initialize()`.
 
 - **Subscribe in `Awake`, unsubscribe in `OnDestroy`.** Events raised from the `Initialize()`
   chain run from `Start`.
@@ -356,8 +466,16 @@ tens of times a second is a struct.
 
 ### Pooling
 
-- `UnityEngine.Pool.ObjectPool<T>` with `collectionCheck` on and an explicit prewarm sized for
-  the worst case, so the pool never grows mid-play.
+- **Pools are `UnityEngine.Pool.ObjectPool<T>`**, with `collectionCheck` on and an explicit
+  prewarm sized for the worst case, so the pool never grows mid-play.
+- **Not Doge's `PoolAgent<T>`**, compared as of Doge 1.10.2. Its `Get()` walks the whole list
+  for a free object on every call, where Unity's pops a stack. It is a fixed size and returns
+  null when empty. It fills itself in its own private `Start()`, outside the `Initialize()`
+  chain, so nothing can be injected in order. It has no check for an object released twice. And
+  `T` must be a `MonoBehaviour`, so it cannot pool an `AudioSource`. If a later Doge version
+  closes those gaps, compare again before switching.
+- A pool that must never grow and reuses its oldest object when full (damage numbers, effect
+  sprites) is a plain array on its spawner, stepped by that spawner's one `Update`.
 - **The pool injects dependencies when it creates an object**, through interfaces. Where several
   components on one prefab implement the same interface, use `GetComponents(List<T>)`:
   `TryGetComponent` silently initialises only the first.
@@ -406,6 +524,20 @@ tens of times a second is a struct.
   manager mirrors later changes from the events that fire anyway. One way to read state.
 
 ### UI (UI Toolkit)
+
+**The UI is built in Unity UI Toolkit by default** (UXML, USS, `UIDocument`, controls on Doge's
+`BaseDocumentControl`): the user's rule. **If UI Toolkit doesn't fit something the game needs,
+stop and discuss it with the user before building it another way.** Don't reach for uGUI
+(`Canvas`) or a third-party UI package unasked, and don't mix two UI systems quietly. Bring the
+problem, what UI Toolkit can't do there, and the options.
+
+- Cases worth raising, not deciding alone: UI that must sit in the world among sprites and sort
+  with them, UI that needs particles or a custom shader on an element, and a third-party plugin
+  that ships only uGUI prefabs. Check what the project's Unity version supports first: UI
+  Toolkit gains features between versions.
+- **Labels and bars attached to an entity in the world are not this question**: they are
+  world-space TextMeshPro and `SpriteRenderer`s on the prefab (see **Rendering and sorting**).
+- <Record here what this project uses, and any exception the user agreed to and why.>
 
 - **Scale the whole HUD with the `PanelSettings` reference resolution**, not by editing USS
   values one at a time. Nothing in code hardcodes a resolution: work in ratios across the panel
@@ -729,6 +861,19 @@ It is an MCP stdio server (`pencil`) that drives the **running desktop app**:
 
 ## Scene and prefab map
 
+<The real hierarchy of each scene, once built. Say whether it follows the standard layout (see
+**Scenes: ask before building one**) or what the user chose instead.>
+
+```
+<LandingScene>
+├── Scripts
+├── PersistentScripts         <what lives for the whole app run>
+└── Scene
+    ├── Main Camera
+    ├── Initialize            <LandingSceneInitializer>
+    └── Landing               UIDocument + <controls>
+```
+
 ```
 <GameScene>
 ├── Scripts
@@ -772,11 +917,11 @@ It is an MCP stdio server (`pencil`) that drives the **running desktop app**:
 
 ## Third-party
 
-<Delete rows that don't apply.>
+- **Doge** (`Assets/Doge/`): **required, in every project.** In-house helpers; see **Doge** under
+  **Architecture**.
 
-- **Doge** (`Assets/Doge/`): in-house helpers. `Doge.Events` (`GenericEvent<T>`, `ActionEvent`;
-  they take `EventTypes.GenericEvents<T>`, not `Action<T>`), `Doge.UIToolkit`
-  (`BaseDocumentControl`, `LabelDisplay`), `PersistenceMarker` (`DontDestroyOnLoad`).
+<Delete the rows below that don't apply.>
+
 - **DOTween** (`Assets/Plugins/Demigiant/`).
 - **Feel / MMFeedbacks / NiceVibrations** (`Assets/Feel/`): feedbacks and haptics. Don't use its
   demo `AudioMixer`. Copy a clip out of it rather than changing its import settings in place.
