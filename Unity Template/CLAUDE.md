@@ -80,6 +80,8 @@ Settle these first, then fill in the table below:
 - **Doge, the in-house helper package: required in every project** (see **Doge** under
   **Architecture**). Copy `Assets/Doge/` in, with its `.meta` files, before writing the first
   script, and note its version in the table below.
+- **DOTween: remind the user to import it** (see **DOTween** under **Architecture**). Claude
+  cannot install it; the user gets it from the Asset Store or Demigiant's site.
 - **Input**: decide between polling `Pointer.current` and an action asset. Delete Unity's template
   `InputSystem_Actions.inputactions` if nothing uses it, so nobody wires into it by mistake.
 - **Assembly definitions** from the first script (see **Architecture**).
@@ -99,6 +101,7 @@ Settle these first, then fill in the table below:
 |---|---|---|
 | Unity version | <6000.x.y> | |
 | Doge version | <e.g. 1.10.2, from `Assets/Doge/README.md`> | |
+| DOTween | <imported, version / not yet: the user was reminded on <date>> | |
 | Render pipeline | <URP 2D> | |
 | Orientation | <portrait / landscape> | |
 | Game resolution (design) | <e.g. 1080x1920> | |
@@ -361,6 +364,30 @@ usually means Shared, however tidy another home would look.
   not `PoolAgent` (decided with the user, who said to use whichever is better; see **Pooling**
   for why).
 - <Record which Doge modules this project uses, and which it leaves untouched.>
+
+### DOTween (ask the user to get it)
+
+**DOTween is the tween library for every project it is compatible with** (the user's rule).
+It is not something Claude can add: the user imports it. So:
+
+- **At project setup, and again whenever work would use a tween and DOTween is not in the
+  project, ask or remind the user to get it.** It is in the project when
+  `Assets/Plugins/Demigiant/DOTween/` exists. Say what it is needed for, and wait: don't write
+  a home-made tween helper or a coroutine stand-in to get round its absence, and don't write
+  code against it before it is there.
+- **After the import, the user runs its set-up panel** (`Tools → Demigiant → DOTween Utility
+  Panel → Setup DOTween`), and has the panel create its assembly definitions. Then
+  `DOTween.Modules` is referenced by each of our asmdefs that uses the audio, sprite, physics
+  or UI shortcuts (see **Gotchas**).
+- **"Compatible" is nearly always yes.** Raise it with the user instead of assuming when the
+  project already uses another tween library, or when its Unity version or a platform it
+  targets is one DOTween does not support. Check that against DOTween's own notes, not memory.
+- **Where it is not the right tool even when present**: UI Toolkit animation (USS transitions
+  and class flips), and floods of short-lived effects (one `Update` on their spawner). See
+  **UI** and the DOTween gotchas.
+- Call `DOTween.SetTweensCapacity` once at start-up, first thing in the game scene's
+  initializer, sized by measurement.
+- <Record here whether DOTween is in this project, its version, and the capacity set.>
 
 ### Scenes: ask before building one
 
@@ -922,7 +949,8 @@ It is an MCP stdio server (`pencil`) that drives the **running desktop app**:
 
 <Delete the rows below that don't apply.>
 
-- **DOTween** (`Assets/Plugins/Demigiant/`).
+- **DOTween** (`Assets/Plugins/Demigiant/`): the tween library wherever it is compatible. **The
+  user imports it; remind them if it is missing** (see **DOTween** under **Architecture**).
 - **Feel / MMFeedbacks / NiceVibrations** (`Assets/Feel/`): feedbacks and haptics. Don't use its
   demo `AudioMixer`. Copy a clip out of it rather than changing its import settings in place.
 - <others>
